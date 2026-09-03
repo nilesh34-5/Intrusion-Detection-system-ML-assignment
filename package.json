@@ -4,7 +4,9 @@
   "private": true,
   "description": "Paper-trading bot: weekly MACD crossover on NIFTY 500 equities. Simulation only - no broker, no real orders, no API keys.",
   "license": "MIT",
-  "engines": { "node": ">=18.0.0" },
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "build": "tsc",
     "scan": "npm run build --silent && node dist/index.js scan",
@@ -12,7 +14,13 @@
     "replay:memory": "npm run build --silent && node dist/index.js replay:memory",
     "memory:reset": "npm run build --silent && node dist/index.js memory:reset",
     "broker:check": "npm run build --silent && node dist/index.js broker:check",
-    "broker:preview": "npm run build --silent && node dist/index.js broker:preview"
+    "broker:preview": "npm run build --silent && node dist/index.js broker:preview",
+    "scan:norebuild": "node dist/index.js scan",
+    "replay:raw:norebuild": "node dist/index.js replay:raw",
+    "replay:memory:norebuild": "node dist/index.js replay:memory",
+    "memory:reset:norebuild": "node dist/index.js memory:reset",
+    "broker:check:norebuild": "node dist/index.js broker:check",
+    "broker:preview:norebuild": "node dist/index.js broker:preview"
   },
   "devDependencies": {
     "typescript": "^5.6.3",
