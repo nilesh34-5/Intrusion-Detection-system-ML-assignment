@@ -1,3 +1,8 @@
 node_modules/
 dist/
 .cache/
+
+# secrets - never commit
+.env
+.env.local
+*.key

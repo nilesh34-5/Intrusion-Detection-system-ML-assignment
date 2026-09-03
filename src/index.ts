@@ -19,7 +19,7 @@
  */
 
 import { promises as fs } from "fs";
-import { DEFAULT_CONFIG, runReplay, runScan } from "./bot";
+import { DEFAULT_CONFIG, runBrokerCheck, runBrokerPreview, runReplay, runScan } from "./bot";
 import { Memory } from "./memory";
 import { MarketDataError } from "./market";
 import type { BotConfig } from "./types";
@@ -96,6 +96,12 @@ async function main(): Promise<void> {
     case "replay:memory":
       await runReplay(cfg, "memory");
       break;
+    case "broker:check":
+      await runBrokerCheck();
+      break;
+    case "broker:preview":
+      await runBrokerPreview(cfg);
+      break;
     case "memory:reset": {
       const mem = new Memory();
       await mem.reset();
@@ -104,7 +110,7 @@ async function main(): Promise<void> {
       break;
     }
     default:
-      console.error(`Unknown command "${command}". Use scan, replay:raw, replay:memory or memory:reset.`);
+      console.error(`Unknown command "${command}". Use scan, replay:raw, replay:memory, memory:reset, broker:check or broker:preview.`);
       process.exit(1);
   }
 }

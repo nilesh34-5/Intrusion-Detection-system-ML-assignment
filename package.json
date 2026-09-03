@@ -10,7 +10,9 @@
     "scan": "npm run build --silent && node dist/index.js scan",
     "replay:raw": "npm run build --silent && node dist/index.js replay:raw",
     "replay:memory": "npm run build --silent && node dist/index.js replay:memory",
-    "memory:reset": "npm run build --silent && node dist/index.js memory:reset"
+    "memory:reset": "npm run build --silent && node dist/index.js memory:reset",
+    "broker:check": "npm run build --silent && node dist/index.js broker:check",
+    "broker:preview": "npm run build --silent && node dist/index.js broker:preview"
   },
   "devDependencies": {
     "typescript": "^5.6.3",

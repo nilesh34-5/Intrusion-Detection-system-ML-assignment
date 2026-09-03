@@ -10,30 +10,11 @@ import { evaluate } from "./strategy";
 import { PaperExecution } from "./execution";
 import { findRepeatedWeakSetups, replaySymbol, summarise } from "./replay";
 import { Memory } from "./memory";
+import { assertPaperMode, BrokerError, funds } from "./broker";
+import { BROKER, DEFAULT_CONFIG } from "./config";
+export { DEFAULT_CONFIG };
 import type { BotConfig, ClosedTrade, LedgerMode, LedgerRow, Position, ReplaySummary, Signal } from "./types";
 
-export const DEFAULT_CONFIG: BotConfig = {
-  symbols: [],
-  years: 5,
-  macdFast: 12,
-  macdSlow: 26,
-  macdSignal: 9,
-  signalMaType: "sma",
-  minPrice: 50,
-  minTurnoverCr: 3,
-  turnoverLen: 20,
-  takeProfitPct: 15,
-  pivotLeft: 4,
-  pivotRight: 2,
-  stopFallbackLen: 20,
-  maxStopPct: 15,
-  minStopPct: 2,
-  capital: 400_000,
-  maxConcurrentPositions: 5,
-  allocationPct: 20,
-  maxPositionValue: 80_000,
-  costPctPerSide: 0.15,
-};
 
 const fmtDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const pad = (s: string, n: number) => s.length >= n ? s.slice(0, n) : s + " ".repeat(n - s.length);
@@ -328,4 +309,88 @@ export async function runReplay(cfg: BotConfig, mode: LedgerMode = "raw"): Promi
 
   console.log("\nSimulation only. No broker was contacted and no order was placed.");
   return s;
+}
+
+/* ------------------------------------------------------------------ */
+/* Broker commands - READ ONLY                                         */
+/* ------------------------------------------------------------------ */
+
+/** Verify the OpenAlgo instance is in paper mode. Reads only; places nothing. */
+export async function runBrokerCheck(): Promise<void> {
+  console.log("=".repeat(72));
+  console.log("BROKER CHECK  -  read-only paper-mode verification");
+  console.log("=".repeat(72));
+  console.log(`Host       : ${BROKER.host}`);
+  console.log(`API key    : ${BROKER.apiKey ? "loaded from environment (not shown, not stored)" : "NOT SET"}`);
+  console.log("");
+
+  try {
+    const st = await assertPaperMode();
+    console.log(`  analyze_mode : ${st.analyzeMode}   <- must be true`);
+    console.log(`  mode         : ${st.mode}`);
+    console.log(`  total_logs   : ${st.totalLogs}`);
+    console.log("\n  PASS. OpenAlgo is in Analyzer (paper) mode.");
+    try {
+      const f = await funds();
+      const cash = f.availablecash ?? "unknown";
+      console.log(`  Sandbox cash : INR ${cash}`);
+      console.log("\n  If that figure looks like your REAL balance rather than sandbox");
+      console.log("  capital, stop and re-check Analyzer Mode in the OpenAlgo dashboard.");
+    } catch {
+      console.log("  (funds endpoint unavailable - not required for this check)");
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.log(`  BLOCKED: ${msg}`);
+    console.log("\n  Nothing was read and nothing was sent. This command only ever reads.");
+    process.exitCode = 2;
+    return;
+  }
+  console.log("\nThis command cannot place, modify or cancel an order. There is no");
+  console.log("such code in src/broker.ts.");
+}
+
+/** Show the order payloads a scan WOULD build. Sends nothing, needs no network. */
+export async function runBrokerPreview(cfg: BotConfig): Promise<void> {
+  console.log("=".repeat(72));
+  console.log("BROKER PREVIEW  -  what a scan would send, if sending existed");
+  console.log("=".repeat(72));
+  console.log("This is a dry render. No network call is made by this command and");
+  console.log("the bot has no order-placing code path at all.\n");
+
+  const symbols = await resolveSymbols(cfg);
+  const openPositions: Position[] = [];
+  let shown = 0;
+  const errors: string[] = [];
+
+  for (const symbol of symbols) {
+    let candles;
+    try { candles = await fetchWeeklyCandles(symbol, cfg.years); }
+    catch (err) { errors.push(`${symbol}: ${err instanceof Error ? err.message : String(err)}`); continue; }
+    if (candles.length === 0) continue;
+    const i = candles.length - 1;
+    const signal = evaluate(symbol, candles, i, null, cfg);
+    if (signal.kind !== "BUY") continue;
+    const decision = assess(signal, openPositions, cfg);
+    if (decision.verdict !== "APPROVE") continue;
+    shown++;
+    console.log(JSON.stringify({
+      endpoint: "POST /api/v1/placeorder   (NOT IMPLEMENTED - shown for review only)",
+      body: {
+        strategy: "weekly-macd-paper",
+        symbol, exchange: "NSE", action: "BUY", product: "CNC",
+        pricetype: "MARKET", quantity: decision.quantity,
+      },
+      stop: Number((signal.stopPrice ?? 0).toFixed(2)),
+      target: Number((signal.takeProfitPrice ?? 0).toFixed(2)),
+    }, null, 2));
+  }
+
+  if (errors.length > 0) {
+    console.log(`${errors.length} symbol(s) could not be fetched. First: ${errors[0]}`);
+  }
+  if (shown === 0) {
+    console.log("No order would be sent: no symbol produced an approved BUY signal.");
+  }
+  console.log("\nNothing was sent. Placing these would require code that does not exist.");
 }
