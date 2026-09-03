@@ -13,7 +13,7 @@
  * one by accident, so that capability is absent by design.
  */
 
-import { BROKER } from "./config";
+import { BROKER, DOTENV_PATH } from "./config";
 
 export interface AnalyzerStatus {
   analyzeMode: boolean;
@@ -31,8 +31,13 @@ export class BrokerError extends Error {
 async function post(pathname: string): Promise<unknown> {
   if (!BROKER.apiKey) {
     throw new BrokerError(
-      "OPENALGO_API_KEY is not set. Copy .env.example to .env and put your key " +
-        "there, or export it in your shell. The key is never written to disk by this bot."
+      "OPENALGO_API_KEY is not set.\n" +
+        (DOTENV_PATH
+          ? `  A .env was found at ${DOTENV_PATH}, but OPENALGO_API_KEY in it is empty.\n` +
+            "  Open that file and put your key straight after the '=' with no spaces or quotes."
+          : "  No .env file was found in this folder.\n" +
+            "  Run: copy .env.example .env    then edit .env and add your key.") +
+        "\n  The key is only ever read - this bot never writes it anywhere."
     );
   }
   const url = `${BROKER.host.replace(/\/$/, "")}${pathname}`;

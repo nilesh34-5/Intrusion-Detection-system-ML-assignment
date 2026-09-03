@@ -11,7 +11,7 @@ import { PaperExecution } from "./execution";
 import { findRepeatedWeakSetups, replaySymbol, summarise } from "./replay";
 import { Memory } from "./memory";
 import { assertPaperMode, BrokerError, funds } from "./broker";
-import { BROKER, DEFAULT_CONFIG } from "./config";
+import { BROKER, DEFAULT_CONFIG, DOTENV_PATH } from "./config";
 export { DEFAULT_CONFIG };
 import type { BotConfig, ClosedTrade, LedgerMode, LedgerRow, Position, ReplaySummary, Signal } from "./types";
 
@@ -321,7 +321,8 @@ export async function runBrokerCheck(): Promise<void> {
   console.log("BROKER CHECK  -  read-only paper-mode verification");
   console.log("=".repeat(72));
   console.log(`Host       : ${BROKER.host}`);
-  console.log(`API key    : ${BROKER.apiKey ? "loaded from environment (not shown, not stored)" : "NOT SET"}`);
+  console.log(`API key    : ${BROKER.apiKey ? "loaded (not shown, not stored)" : "NOT SET"}`);
+  console.log(`.env       : ${DOTENV_PATH ?? "not found in this folder"}`);
   console.log("");
 
   try {

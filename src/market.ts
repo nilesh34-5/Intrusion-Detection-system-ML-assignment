@@ -11,7 +11,7 @@
 import { promises as fs } from "fs";
 import * as path from "path";
 import type { Candle } from "./types";
-import { BROKER, DATA_SOURCE } from "./config";
+import { BROKER, DATA_SOURCE, DOTENV_PATH } from "./config";
 
 const YAHOO_CHART = "https://query1.finance.yahoo.com/v8/finance/chart";
 const NSE_NIFTY500 =
@@ -260,7 +260,10 @@ export async function fetchDailyCandlesOpenAlgo(symbol: string, years: number): 
   if (!BROKER.apiKey) {
     throw new MarketDataError(
       "Data source is OpenAlgo but OPENALGO_API_KEY is not set.\n" +
-        "  Put it in .env, or switch back with --source yahoo."
+        (DOTENV_PATH
+          ? `  Found .env at ${DOTENV_PATH} but the key line is empty.`
+          : "  No .env file found. Run: copy .env.example .env, then edit it.") +
+        "\n  Or switch source with: --source yahoo"
     );
   }
   const end = new Date();

@@ -9,7 +9,42 @@
  * `broker:check` command - never by the strategy, never written to disk.
  */
 
+import { readFileSync } from "fs";
+import * as path from "path";
 import type { BotConfig } from "./types";
+
+/**
+ * Minimal .env loader. Node does not read .env files on its own and this
+ * project has no runtime dependencies, so we parse it here.
+ *
+ * Real environment variables always win, so `set KEY=... && npm run ...`
+ * overrides the file. Values are never logged.
+ */
+function loadDotEnv(): string | undefined {
+  for (const dir of [process.cwd(), path.resolve(__dirname, "..")]) {
+    const file = path.join(dir, ".env");
+    let text: string;
+    try { text = readFileSync(file, "utf8"); } catch { continue; }
+    for (const line of text.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const eq = trimmed.indexOf("=");
+      if (eq < 0) continue;
+      const key = trimmed.slice(0, eq).trim();
+      let val = trimmed.slice(eq + 1).trim();
+      if (val.length >= 2 &&
+          ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'")))) {
+        val = val.slice(1, -1);
+      }
+      if (key && val !== "" && process.env[key] === undefined) process.env[key] = val;
+    }
+    return file;
+  }
+  return undefined;
+}
+
+/** Absolute path of the .env that was loaded, or undefined if none was found. */
+export const DOTENV_PATH = loadDotEnv();
 
 const envNum = (name: string, fallback: number): number => {
   const raw = process.env[name];
