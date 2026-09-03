@@ -62,7 +62,20 @@ export const DEFAULT_CONFIG: BotConfig = {
   costPctPerSide: envNum("BOT_COST_PCT_PER_SIDE", 0.15),
 };
 
-/** Read-only broker settings. Used by `broker:check` only. */
+/**
+ * Where candles come from.
+ *   "yahoo"    public Yahoo chart endpoint, no key needed (default)
+ *   "openalgo" your local OpenAlgo instance, read-only history endpoint
+ * Override with BOT_DATA_SOURCE or --source.
+ */
+export let DATA_SOURCE: "yahoo" | "openalgo" =
+  process.env.BOT_DATA_SOURCE === "openalgo" ? "openalgo" : "yahoo";
+
+export function setDataSource(src: "yahoo" | "openalgo"): void {
+  DATA_SOURCE = src;
+}
+
+/** Read-only broker settings. Used by `broker:check` and the OpenAlgo data source. */
 export const BROKER = {
   host: process.env.OPENALGO_HOST ?? "http://127.0.0.1:5000",
   /** Never logged, never written to disk, never sent anywhere but the host above. */

@@ -16,11 +16,13 @@
  *   --max-position <n>          max value per position, default 80000
  *   --qty <n>                   fixed quantity, overrides allocation sizing
  *   --tp <pct>                  take profit percent, default 15
+ *   --source <yahoo|openalgo>   where candles come from, default yahoo
  */
 
 import { promises as fs } from "fs";
 import { DEFAULT_CONFIG, runBrokerCheck, runBrokerPreview, runReplay, runScan } from "./bot";
 import { Memory } from "./memory";
+import { setDataSource } from "./config";
 import { MarketDataError } from "./market";
 import type { BotConfig } from "./types";
 
@@ -48,6 +50,10 @@ async function buildConfig(argv: string[]): Promise<BotConfig> {
     const text = await fs.readFile(file, "utf8");
     cfg.symbols = text.split(/\r?\n/).map((s) => s.trim().toUpperCase()).filter(Boolean);
   }
+
+  const src = flag(argv, "source");
+  if (src === "openalgo" || src === "yahoo") setDataSource(src);
+  else if (src !== undefined) throw new Error(`--source expects yahoo or openalgo, got "${src}"`);
 
   cfg.years = num(argv, "years") ?? cfg.years;
   cfg.capital = num(argv, "capital") ?? cfg.capital;

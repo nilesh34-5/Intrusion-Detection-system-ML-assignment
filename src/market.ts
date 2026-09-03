@@ -11,6 +11,7 @@
 import { promises as fs } from "fs";
 import * as path from "path";
 import type { Candle } from "./types";
+import { BROKER, DATA_SOURCE } from "./config";
 
 const YAHOO_CHART = "https://query1.finance.yahoo.com/v8/finance/chart";
 const NSE_NIFTY500 =
@@ -241,6 +242,80 @@ export function toWeekly(daily: Candle[]): Candle[] {
   return weeks;
 }
 
+/* ------------------------------------------------------------------ */
+/* OpenAlgo as a data source (local, read-only)                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Daily candles from a locally running OpenAlgo instance.
+ *
+ * Uses POST /api/v1/history with interval "D". Daily rather than "W" on
+ * purpose: OpenAlgo's own intervals endpoint reports that weekly support
+ * varies by broker, so we ask for the interval every broker has and resample
+ * here with the same convention used for Yahoo.
+ *
+ * This is a READ of price history. It cannot place an order.
+ */
+export async function fetchDailyCandlesOpenAlgo(symbol: string, years: number): Promise<Candle[]> {
+  if (!BROKER.apiKey) {
+    throw new MarketDataError(
+      "Data source is OpenAlgo but OPENALGO_API_KEY is not set.\n" +
+        "  Put it in .env, or switch back with --source yahoo."
+    );
+  }
+  const end = new Date();
+  const start = new Date(end.getTime() - Math.ceil(years * 365.25 * 86_400_000));
+  const ymd = (d: Date) => d.toISOString().slice(0, 10);
+  const url = `${BROKER.host.replace(/\/$/, "")}/api/v1/history`;
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        apikey: BROKER.apiKey, symbol, exchange: "NSE",
+        interval: "D", start_date: ymd(start), end_date: ymd(end),
+      }),
+    });
+  } catch (err) {
+    throw new MarketDataError(
+      `Could not reach OpenAlgo at ${BROKER.host}. Is it running? ` +
+        `Start it with \`uv run app.py\` in your openalgo folder.`,
+      err
+    );
+  }
+  if (!res.ok) throw new MarketDataError(`OpenAlgo returned HTTP ${res.status} for /api/v1/history.`);
+
+  const body = (await res.json()) as {
+    status?: string;
+    data?: Array<{ timestamp: number; open: number; high: number; low: number; close: number; volume: number }>;
+    message?: string;
+  };
+  if (body.status !== "success" || !Array.isArray(body.data)) {
+    throw new MarketDataError(`OpenAlgo history failed for ${symbol}: ${body.message ?? "unexpected response"}`);
+  }
+
+  return body.data
+    .filter((r) => r && Number.isFinite(r.close))
+    .map((r) => ({
+      time: r.timestamp * 1000,
+      open: r.open, high: r.high, low: r.low, close: r.close,
+      // OpenAlgo history is not split/dividend adjusted, so indicators run on
+      // the raw close here. See the README note on corporate actions.
+      adjClose: r.close,
+      volume: r.volume ?? 0,
+    }))
+    .sort((a, b) => a.time - b.time);
+}
+
+/** Daily candles from whichever source is configured. */
+export async function fetchDaily(symbol: string, years: number): Promise<Candle[]> {
+  return DATA_SOURCE === "openalgo"
+    ? fetchDailyCandlesOpenAlgo(symbol, years)
+    : fetchDailyCandles(symbol, years);
+}
+
 export async function fetchWeeklyCandles(symbol: string, years: number): Promise<Candle[]> {
-  return toWeekly(await fetchDailyCandles(symbol, years));
+  return toWeekly(await fetchDaily(symbol, years));
 }

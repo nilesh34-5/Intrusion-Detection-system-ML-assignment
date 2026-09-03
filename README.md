@@ -71,6 +71,35 @@ npm run replay:raw -- --capital 400000 --max-position 80000 --tp 15
 
 ---
 
+## Where candles come from
+
+Two sources. Neither can place an order.
+
+| `--source` | What it uses | Needs |
+|---|---|---|
+| `yahoo` (default) | public Yahoo chart endpoint | nothing |
+| `openalgo` | your local OpenAlgo, `POST /api/v1/history` | OpenAlgo running + `OPENALGO_API_KEY` |
+
+```bash
+npm run scan       -- --source openalgo --symbols RELIANCE,TCS
+npm run replay:raw -- --source openalgo --limit 30
+```
+
+Or set `BOT_DATA_SOURCE=openalgo` in `.env` to make it the default.
+
+**Why OpenAlgo is often the better choice:** it runs on `127.0.0.1`, so it works
+on networks that block Yahoo, and it returns the same data your broker sees.
+
+**Two caveats.**
+
+1. The bot requests interval `"D"` (daily) and resamples to weekly itself.
+   OpenAlgo's own intervals endpoint reports that weekly support varies by
+   broker, so daily is the interval every broker has.
+2. **OpenAlgo history is not split/dividend adjusted.** Yahoo's is. On the
+   OpenAlgo source, indicators run on the raw close, so a stock split will look
+   like a crash and can fire a false MACD cross. For symbols with recent
+   corporate actions, prefer `--source yahoo`.
+
 ## How paper execution works
 
 `src/execution.ts` contains **no network code**. It cannot place an order
