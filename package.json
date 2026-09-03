@@ -1,0 +1,17 @@
+{
+  "name": "nifty500-macd-paper-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Paper-trading bot: weekly MACD crossover on NIFTY 500 equities. Simulation only - no broker, no real orders, no API keys.",
+  "license": "MIT",
+  "engines": { "node": ">=18.0.0" },
+  "scripts": {
+    "build": "tsc",
+    "scan": "npm run build --silent && node dist/index.js scan",
+    "replay:raw": "npm run build --silent && node dist/index.js replay:raw"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "@types/node": "^22.7.5"
+  }
+}
