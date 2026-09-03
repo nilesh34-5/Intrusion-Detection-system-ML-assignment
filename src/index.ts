@@ -3,7 +3,9 @@
  * CLI entry point.
  *
  *   npm run scan
- *   npm run replay:raw
+ *   npm run replay:raw       honest baseline, memory NOT consulted
+ *   npm run replay:memory    same strategy with the adaptive filter enabled
+ *   npm run memory:reset     empty data/ledger.csv and data/learnings.md
  *
  * Flags (append after --):
  *   --symbols RELIANCE,TCS      explicit symbol list, skips the NSE download
@@ -18,6 +20,7 @@
 
 import { promises as fs } from "fs";
 import { DEFAULT_CONFIG, runReplay, runScan } from "./bot";
+import { Memory } from "./memory";
 import { MarketDataError } from "./market";
 import type { BotConfig } from "./types";
 
@@ -65,9 +68,11 @@ async function main(): Promise<void> {
   const command = argv[0];
 
   if (!command || command === "--help" || command === "-h") {
-    console.log("Usage: node dist/index.js <scan|replay:raw> [flags]");
+    console.log("Usage: node dist/index.js <scan|replay:raw|replay:memory|memory:reset> [flags]");
     console.log("  npm run scan");
-    console.log("  npm run replay:raw");
+    console.log("  npm run replay:raw       honest baseline, ignores memory");
+    console.log("  npm run replay:memory    adaptive filter enabled");
+    console.log("  npm run memory:reset     wipe ledger.csv and learnings.md");
     console.log("  npm run scan -- --symbols RELIANCE,TCS,INFY");
     console.log("  npm run replay:raw -- --symbols RELIANCE --years 5");
     process.exit(command ? 0 : 1);
@@ -86,10 +91,20 @@ async function main(): Promise<void> {
       await runScan(cfg);
       break;
     case "replay:raw":
-      await runReplay(cfg);
+      await runReplay(cfg, "raw");
       break;
+    case "replay:memory":
+      await runReplay(cfg, "memory");
+      break;
+    case "memory:reset": {
+      const mem = new Memory();
+      await mem.reset();
+      console.log("Memory reset. data/ledger.csv now holds only its header row and");
+      console.log("data/learnings.md holds no lessons. Nothing was seeded.");
+      break;
+    }
     default:
-      console.error(`Unknown command "${command}". Use scan or replay:raw.`);
+      console.error(`Unknown command "${command}". Use scan, replay:raw, replay:memory or memory:reset.`);
       process.exit(1);
   }
 }

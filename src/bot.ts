@@ -9,7 +9,8 @@ import { assess } from "./risk";
 import { evaluate } from "./strategy";
 import { PaperExecution } from "./execution";
 import { findRepeatedWeakSetups, replaySymbol, summarise } from "./replay";
-import type { BotConfig, ClosedTrade, Position, Signal } from "./types";
+import { Memory } from "./memory";
+import type { BotConfig, ClosedTrade, LedgerMode, LedgerRow, Position, ReplaySummary, Signal } from "./types";
 
 export const DEFAULT_CONFIG: BotConfig = {
   symbols: [],
@@ -150,11 +151,32 @@ export async function runScan(cfg: BotConfig): Promise<void> {
   console.log("\nNo orders were sent anywhere. This build has no broker connection.");
 }
 
-/** Historical replay across the universe. */
-export async function runReplay(cfg: BotConfig): Promise<void> {
+/** Historical replay across the universe. `mode` selects the raw or memory path. */
+export async function runReplay(cfg: BotConfig, mode: LedgerMode = "raw"): Promise<ReplaySummary | null> {
+  const title = mode === "raw"
+    ? "REPLAY (RAW)  -  honest baseline, memory is NOT consulted"
+    : "REPLAY (MEMORY)  -  same strategy, adaptive filter enabled";
   console.log("=".repeat(72));
-  console.log("REPLAY (RAW)  -  historical simulation on real candles");
+  console.log(title);
   console.log("=".repeat(72));
+
+  const memory = new Memory();
+  await memory.load();
+
+  if (mode === "memory") {
+    if (!memory.hasAnyRealLoss()) {
+      console.log("Memory is empty: no real losing trade has ever been recorded.");
+      console.log("");
+      console.log("Run `npm run replay:raw` first. That path replays real candles and,");
+      console.log("if it finds genuine losing setups, records them in data/ledger.csv");
+      console.log("and writes lessons to data/learnings.md. Only then does this path");
+      console.log("have anything true to filter on.");
+      console.log("");
+      console.log("Nothing was skipped and nothing was invented.");
+      return null;
+    }
+    console.log(`Memory     : ${memory.ledgerRows.length} ledger rows, ${memory.lessons.length} lesson(s) loaded`);
+  }
 
   const symbols = await resolveSymbols(cfg);
   console.log(`Universe   : ${symbols.length} symbols, ${cfg.years} years of weekly bars`);
@@ -162,7 +184,9 @@ export async function runReplay(cfg: BotConfig): Promise<void> {
   console.log(`Note       : each symbol is replayed independently, one position at a time.\n`);
 
   const all: ClosedTrade[] = [];
+  const ledger: LedgerRow[] = [];
   let withData = 0;
+  let skippedByMemory = 0;
   const errors: string[] = [];
 
   for (const symbol of symbols) {
@@ -175,7 +199,14 @@ export async function runReplay(cfg: BotConfig): Promise<void> {
     }
     if (candles.length === 0) continue;
     withData++;
-    all.push(...replaySymbol(symbol, candles, cfg));
+    const res = replaySymbol(symbol, candles, cfg, { mode, memory, ledger });
+    all.push(...res.trades);
+    skippedByMemory += res.skipped;
+  }
+
+  if (ledger.length > 0) {
+    await memory.append(ledger);
+    console.log(`Ledger     : appended ${ledger.length} row(s) to data/ledger.csv\n`);
   }
 
   if (errors.length > 0) {
@@ -189,7 +220,7 @@ export async function runReplay(cfg: BotConfig): Promise<void> {
     console.log(`Symbols attempted: ${symbols.length}. Fetch failures: ${errors.length}.`);
     console.log("This is a data availability problem, not a strategy result.");
     console.log("No metrics are being reported, because there is nothing to measure.");
-    return;
+    return null;
   }
 
   if (all.length === 0) {
@@ -198,7 +229,7 @@ export async function runReplay(cfg: BotConfig): Promise<void> {
     console.log("Data was fetched successfully, but no setup completed: either no MACD");
     console.log("crossover occurred, or none passed the price and turnover filters.");
     console.log("Not enough setups to report on.");
-    return;
+    return null;
   }
 
   const sorted = [...all].sort((a, b) => a.exitTime - b.exitTime);
@@ -269,5 +300,32 @@ export async function runReplay(cfg: BotConfig): Promise<void> {
     }
   }
 
+  if (mode === "memory") {
+    console.log("\nADAPTIVE FILTER");
+    console.log("-".repeat(52));
+    if (skippedByMemory === 0) {
+      console.log("  No entry was skipped. Nothing in memory matched any signal in this");
+      console.log("  window, so the memory path behaved exactly like the raw baseline.");
+      console.log("  Keep paper testing to build more history.");
+    } else {
+      console.log(`  ${skippedByMemory} entry/entries skipped because memory recognised the setup.`);
+      console.log("  Each skip is recorded in data/ledger.csv with its reason.");
+    }
+  }
+
+  if (mode === "raw") {
+    const learned = await memory.learnFrom(all);
+    console.log("\nLEARNING");
+    console.log("-".repeat(52));
+    if (learned.length === 0) {
+      console.log("  No lesson written. Either there were no losing trades, or no losing");
+      console.log("  setup repeated often enough to be worth recording. Nothing was seeded.");
+    } else {
+      console.log(`  ${learned.length} lesson(s) written to data/learnings.md:`);
+      for (const l of learned) console.log(`    - ${l.text}`);
+    }
+  }
+
   console.log("\nSimulation only. No broker was contacted and no order was placed.");
+  return s;
 }

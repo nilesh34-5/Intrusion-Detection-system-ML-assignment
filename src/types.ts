@@ -126,3 +126,53 @@ export interface BotConfig {
   // costs
   costPctPerSide: number;
 }
+
+/* ------------------------------------------------------------------ */
+/* Memory                                                              */
+/* ------------------------------------------------------------------ */
+
+export type LedgerAction = "BUY" | "SELL" | "SKIP";
+export type LedgerMode = "raw" | "memory";
+export type LedgerOutcome = "WIN" | "LOSS" | "OPEN" | "";
+
+export interface LedgerRow {
+  timestamp: string;
+  symbol: string;
+  action: LedgerAction;
+  price: number;
+  quantity: number;
+  reason: string;
+  mode: LedgerMode;
+  outcome: LedgerOutcome;
+  pnl: number | "";
+}
+
+/**
+ * A setup signature is what "a similar setup" means. Two trades share a
+ * signature when they were entered under the same observable conditions.
+ * Deliberately coarse - a signature so specific that it never repeats
+ * teaches nothing.
+ */
+export interface SetupSignature {
+  symbol: string;
+  crossZone: "above zero" | "below zero";
+}
+
+export interface Learning {
+  /** Stable key so a lesson can be found and updated rather than duplicated. */
+  key: string;
+  scope: "symbol" | "global";
+  signature: string;
+  losses: number;
+  samples: number;
+  avgNetPct: number;
+  text: string;
+}
+
+export interface MemoryVerdict {
+  allow: boolean;
+  /** Plain English, always populated. */
+  reason: string;
+  /** Which lesson triggered a block, when one did. */
+  matchedKey?: string;
+}

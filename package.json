@@ -8,7 +8,9 @@
   "scripts": {
     "build": "tsc",
     "scan": "npm run build --silent && node dist/index.js scan",
-    "replay:raw": "npm run build --silent && node dist/index.js replay:raw"
+    "replay:raw": "npm run build --silent && node dist/index.js replay:raw",
+    "replay:memory": "npm run build --silent && node dist/index.js replay:memory",
+    "memory:reset": "npm run build --silent && node dist/index.js memory:reset"
   },
   "devDependencies": {
     "typescript": "^5.6.3",
