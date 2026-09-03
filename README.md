@@ -38,9 +38,12 @@ Requires **Node 18+**.
 
 ```bash
 npm install
+cp .env.example .env       # then put your OpenAlgo key in it
 ```
 
-That is the whole setup. No API keys, no accounts, no broker.
+The default data source is your local OpenAlgo instance, so it needs to be
+running with the broker connected. To run with no key and no OpenAlgo at all,
+add `--source yahoo` to any command.
 
 ---
 
@@ -77,15 +80,19 @@ Two sources. Neither can place an order.
 
 | `--source` | What it uses | Needs |
 |---|---|---|
-| `yahoo` (default) | public Yahoo chart endpoint | nothing |
-| `openalgo` | your local OpenAlgo, `POST /api/v1/history` | OpenAlgo running + `OPENALGO_API_KEY` |
+| `openalgo` (default) | your local OpenAlgo, `POST /api/v1/history` | OpenAlgo running + `OPENALGO_API_KEY` |
+| `yahoo` | public Yahoo chart endpoint | nothing |
 
 ```bash
-npm run scan       -- --source openalgo --symbols RELIANCE,TCS
-npm run replay:raw -- --source openalgo --limit 30
+npm run scan       -- --symbols RELIANCE,TCS      # uses OpenAlgo
+npm run scan       -- --source yahoo --symbols RELIANCE   # fall back to Yahoo
 ```
 
-Or set `BOT_DATA_SOURCE=openalgo` in `.env` to make it the default.
+Set `BOT_DATA_SOURCE=yahoo` in `.env` to flip the default back.
+
+**Before the first run:** OpenAlgo must be running (`uv run app.py`), the broker
+connected, and `OPENALGO_API_KEY` set in `.env`. Confirm with
+`npm run broker:check` — it verifies Analyzer Mode is on before anything else.
 
 **Why OpenAlgo is often the better choice:** it runs on `127.0.0.1`, so it works
 on networks that block Yahoo, and it returns the same data your broker sees.

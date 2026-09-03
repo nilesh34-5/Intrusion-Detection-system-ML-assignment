@@ -64,12 +64,16 @@ export const DEFAULT_CONFIG: BotConfig = {
 
 /**
  * Where candles come from.
- *   "yahoo"    public Yahoo chart endpoint, no key needed (default)
- *   "openalgo" your local OpenAlgo instance, read-only history endpoint
+ *   "openalgo" your local OpenAlgo instance, read-only history endpoint (DEFAULT)
+ *   "yahoo"    public Yahoo chart endpoint, no key needed
+ *
+ * OpenAlgo is the default because the broker is already connected to it: the
+ * data matches what you would actually trade on, and it is served from
+ * 127.0.0.1 so no external network is involved.
  * Override with BOT_DATA_SOURCE or --source.
  */
 export let DATA_SOURCE: "yahoo" | "openalgo" =
-  process.env.BOT_DATA_SOURCE === "openalgo" ? "openalgo" : "yahoo";
+  process.env.BOT_DATA_SOURCE === "yahoo" ? "yahoo" : "openalgo";
 
 export function setDataSource(src: "yahoo" | "openalgo"): void {
   DATA_SOURCE = src;
