@@ -6,3 +6,6 @@ dist/
 .env
 .env.local
 *.key
+
+# logs and memory ARE tracked on purpose - they are the cloud record.
+# (nothing to ignore here; listed for clarity)

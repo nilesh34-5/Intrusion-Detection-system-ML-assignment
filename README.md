@@ -190,6 +190,56 @@ working. Run `replay:raw` before and after to compare honestly.
 
 ---
 
+## Running it on a schedule, with logs in the cloud
+
+The bot runs **locally**, because OpenAlgo is bound to `127.0.0.1` and only
+your machine can reach it. The **logs** go to the cloud — committed to your
+GitHub branch after every run.
+
+`scripts/run-daily.ps1` does three things in order:
+
+1. Runs `broker:check`. **If Analyzer Mode is not on, it aborts and scans
+   nothing.** This is the guardrail that keeps a scheduled run from touching a
+   live account.
+2. Runs the scan, teeing all output to `logs/run-<timestamp>.log`.
+3. Commits `data/` and `logs/` and pushes to your branch.
+
+Test it by hand first:
+
+```powershell
+cd "C:\path\to\macd-bot"
+powershell -ExecutionPolicy Bypass -File scripts\run-daily.ps1
+```
+
+### Schedule it (Windows Task Scheduler)
+
+1. Start menu → **Task Scheduler** → **Create Task** (not "Basic Task")
+2. **General**: name it `MACD Paper Bot`. Tick **Run whether user is logged on
+   or not** and **Run with highest privileges**.
+3. **Triggers** → New → Daily, pick a time after market close (e.g. 18:00).
+4. **Actions** → New → Start a program:
+   - Program: `powershell.exe`
+   - Arguments: `-ExecutionPolicy Bypass -File "C:\path\to\macd-bot\scripts\run-daily.ps1"`
+   - Start in: `C:\path\to\macd-bot`
+5. **Conditions** → untick *Start the task only if the computer is on AC power*
+   if you are on a laptop.
+6. **Settings** → tick *Run task as soon as possible after a scheduled start is
+   missed*.
+
+### What this cannot do
+
+**It is not unattended.** Paytm access tokens expire daily and renewing one is
+a browser login. Each morning you still need to: start OpenAlgo, reconnect
+Paytm, and confirm Analyzer Mode is on. If you skip that, the scheduled run
+aborts at step 1 and logs why — which is the correct behaviour, not a failure.
+
+**A 24/7 process would add nothing.** The strategy makes one decision per
+completed weekly bar. A daily run already sees every signal it can act on.
+
+**Git must be able to push without prompting.** Run one `git push` by hand
+first so Windows Credential Manager stores the credential; otherwise the
+scheduled task will hang waiting for a login box nobody can see.
+
 ## Safety rules
 
 - No live trading. There is no order-placing code anywhere in this project.
